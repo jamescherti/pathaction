@@ -30,7 +30,7 @@ from pathaction.pathactioncfg import ActionCommand
 from pathaction.util import Util
 
 
-def test_actioncommand_exclusive_command():
+def test_actioncommand_exclusive_command() -> None:
     """Test mutually exclusive command options in ActionCommand."""
     path_cfg = ".pathaction.yaml"
     action_dict = {"list_commands": [sys.executable], "command": sys.executable}
@@ -38,7 +38,7 @@ def test_actioncommand_exclusive_command():
         ActionCommand(path_cfg=path_cfg, action_dict=action_dict)
 
 
-def test_actioncommand_schema():
+def test_actioncommand_schema() -> None:
     """Test the ActionCommand schema and default values."""
     path_cfg = ".pathaction.yaml"
     action_dict = {"list_commands": [sys.executable]}
@@ -53,7 +53,7 @@ def test_actioncommand_schema():
     assert issubclass(ActionCommand, UserDict) is True
 
 
-def test_actioncommand_run_list_commands():
+def test_actioncommand_run_list_commands() -> None:
     """Test running ActionCommand with list_commands."""
     action_dict = {
         "list_commands": [[sys.executable, "-c", "pass"]],
@@ -71,7 +71,7 @@ def test_actioncommand_run_list_commands():
     )
 
 
-def test_actioncommand_run_commands():
+def test_actioncommand_run_commands() -> None:
     """Test running ActionCommand with a single command."""
     action_dict = {
         "command": [sys.executable, "-c", "pass"],
@@ -89,7 +89,7 @@ def test_actioncommand_run_commands():
     )
 
 
-def test_actioncommand_getattr():
+def test_actioncommand_getattr() -> None:
     """Test attribute lookup and AttributeError on ActionCommand."""
     action_command = ActionCommand(
         path_cfg=".pathaction.yaml", action_dict={"command": sys.executable}
@@ -99,7 +99,7 @@ def test_actioncommand_getattr():
         _ = action_command.non_existent_attribute
 
 
-def test_actioncommand_invalid_regex_list():
+def test_actioncommand_invalid_regex_list() -> None:
     """Test ActionCommand initialization with an invalid regex in a list."""
     with pytest.raises(PathActionError):
         ActionCommand(
@@ -108,7 +108,7 @@ def test_actioncommand_invalid_regex_list():
         )
 
 
-def test_actioncommand_run_errors():
+def test_actioncommand_run_errors() -> None:
     """Test error conditions in ActionCommand.run()."""
     action_command = ActionCommand(path_cfg="", action_dict={})
     with pytest.raises(PathActionError):
@@ -121,12 +121,12 @@ def test_actioncommand_run_errors():
     invalid_type_cmd = ActionCommand(
         path_cfg="", action_dict={"command": sys.executable}
     )
-    invalid_type_cmd["command"] = 123  # type: ignore[assignment]
+    invalid_type_cmd["command"] = 123
     with pytest.raises(TypeError, match="'cmd' has to be a list or a string"):
         invalid_type_cmd.run(shell_path=sys.executable)
 
 
-def test_actioncommand_run_shell_list_and_timeout():
+def test_actioncommand_run_shell_list_and_timeout() -> None:
     """Test running multiple commands with shell=True, timeout, and debug."""
     action_dict = {
         "list_commands": [

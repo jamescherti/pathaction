@@ -34,7 +34,7 @@ from pathaction.util import Util
 HAS_COLORAMA: bool = importlib.util.find_spec("colorama") is not None
 
 
-def test_util_which(monkeypatch: pytest.MonkeyPatch):
+def test_util_which(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test Util.which()."""
     executable = sys.executable
     exec_name = Path(executable).name
@@ -75,7 +75,7 @@ def test_util_color(monkeypatch: pytest.MonkeyPatch) -> None:
     assert Util.color(color=Util.COLOR_SUCCESS, string="Test") == "Test"
 
 
-def test_util_pcolor(monkeypatch: pytest.MonkeyPatch):
+def test_util_pcolor(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test Util.pcolor()."""
     monkeypatch.setattr(Util, "IS_A_TTY", False)
     with Path(os.devnull).open("w", encoding="utf-8") as devnull:
@@ -87,7 +87,7 @@ def test_util_pcolor(monkeypatch: pytest.MonkeyPatch):
         )
 
 
-def test_util_file_ends_with(tmp_path: Path):
+def test_util_file_ends_with(tmp_path: Path) -> None:
     """Test Util.file_ends_with()."""
     yaml_file = tmp_path / "prefix.yaml"
     yaml_file.write_text("test", encoding="utf-8")
@@ -96,7 +96,7 @@ def test_util_file_ends_with(tmp_path: Path):
     ]
 
 
-def test_util_read_shebang(tmp_path: Path):
+def test_util_read_shebang(tmp_path: Path) -> None:
     """Test Util.read_shebang()."""
     sh_file = tmp_path / "test.sh"
 
@@ -110,7 +110,7 @@ def test_util_read_shebang(tmp_path: Path):
     assert Util.read_shebang(str(sh_file)) == "/usr/bin/env /bin/test"
 
 
-def test_util_ask_question():
+def test_util_ask_question() -> None:
     """Test Util.ask_question()."""
     with (
         create_pipe_input() as pipe_input,
@@ -137,12 +137,12 @@ def test_util_ask_question():
         )
 
 
-def test_util_home_to_tilde():
+def test_util_home_to_tilde() -> None:
     """Test Util.home_to_tilde()."""
     assert Util.home_to_tilde(str(Path("~/test").expanduser())) == f"~{os.sep}test"
 
 
-def test_util_which_invalid_cwd(tmp_path: Path):
+def test_util_which_invalid_cwd(tmp_path: Path) -> None:
     """Test Util.which() when cwd does not exist or is not a directory."""
     with pytest.raises(PathActionError):
         Util.which("sh", cwd=str(tmp_path / "non_existent_dir"))
@@ -153,15 +153,15 @@ def test_util_which_invalid_cwd(tmp_path: Path):
         Util.which("sh", cwd=str(file_path))
 
 
-def test_util_read_shebang_missing_file(tmp_path: Path):
+def test_util_read_shebang_missing_file(tmp_path: Path) -> None:
     """Test Util.read_shebang() when the file does not exist."""
     with pytest.raises(PathActionError):
         Util.read_shebang(str(tmp_path / "does_not_exist.sh"))
 
 
-def test_util_ask_question_invalid_entry_hook():
+def test_util_ask_question_invalid_entry_hook() -> None:
     """Test Util.ask_question() invoking hook_invalid_entry on invalid input."""
-    hook_calls = []
+    hook_calls: list[str] = []
     with (
         create_pipe_input() as pipe_input,
         create_app_session(input=pipe_input, output=DummyOutput()),
@@ -177,7 +177,7 @@ def test_util_ask_question_invalid_entry_hook():
     assert len(hook_calls) == 1
 
 
-def test_util_home_to_tilde_edge_cases():
+def test_util_home_to_tilde_edge_cases() -> None:
     """Test Util.home_to_tilde() with exact home path and non-home path."""
     assert Util.home_to_tilde(str(Path("~").expanduser())) == "~"
     assert Util.home_to_tilde("/tmp/other_path") == "/tmp/other_path"

@@ -25,14 +25,14 @@ from pathaction.allowed_paths import AllowedPaths
 QA_BASEDIR = Path(__file__).resolve().parent / "pathactioncfg_cases"
 
 
-def test_allowed_paths_repr():
+def test_allowed_paths_repr() -> None:
     """Test the string representation of AllowedPaths."""
     allowed_paths = AllowedPaths()
     allowed_paths.add(QA_BASEDIR, permanent=True)
     assert str(QA_BASEDIR.resolve()) in str(allowed_paths).replace("\\\\", "\\")
 
 
-def test_allowed_paths_add_and_get_all():
+def test_allowed_paths_add_and_get_all() -> None:
     """Test adding paths and retrieving all allowed paths."""
     allowed_paths = AllowedPaths()
     allowed_paths.add(QA_BASEDIR, permanent=True)
@@ -48,7 +48,7 @@ def test_allowed_paths_add_and_get_all():
     assert allowed_paths._temporarily_allowed == {QA_BASEDIR.resolve()}
 
 
-def test_allowed_paths_remove():
+def test_allowed_paths_remove() -> None:
     """Test removing paths from AllowedPaths."""
     allowed_paths = AllowedPaths()
 
@@ -62,7 +62,7 @@ def test_allowed_paths_remove():
     assert allowed_paths.get_all() == {QA_BASEDIR.resolve() / "case1"}
 
 
-def test_allowed_paths_dump_and_load_yaml_from_string():
+def test_allowed_paths_dump_and_load_yaml_from_string() -> None:
     """Test dumping and loading allowed paths from a YAML string."""
     allowed_paths = AllowedPaths()
     allowed_paths.add(QA_BASEDIR, permanent=True)
@@ -75,7 +75,7 @@ def test_allowed_paths_dump_and_load_yaml_from_string():
     assert allowed_paths2._temporarily_allowed == set()
 
 
-def test_allowed_paths_save_and_load_yaml_from_file(tmp_path: Path):
+def test_allowed_paths_save_and_load_yaml_from_file(tmp_path: Path) -> None:
     """Test saving and loading allowed paths from a YAML file."""
     allowed_paths = AllowedPaths()
     allowed_paths.add(QA_BASEDIR, permanent=True)
@@ -91,7 +91,7 @@ def test_allowed_paths_save_and_load_yaml_from_file(tmp_path: Path):
     assert allowed_paths2._temporarily_allowed == set()
 
 
-def test_allowed_paths_is_allowed():
+def test_allowed_paths_is_allowed() -> None:
     """Test checking whether a path is allowed."""
     allowed_paths = AllowedPaths()
     allowed_paths.add(QA_BASEDIR / "case1", permanent=False)
@@ -103,7 +103,7 @@ def test_allowed_paths_is_allowed():
     assert not allowed_paths.is_allowed(QA_BASEDIR.parent)
 
 
-def test_allowed_paths_reset():
+def test_allowed_paths_reset() -> None:
     """Test resetting permanent and temporary paths in AllowedPaths."""
     allowed_paths = AllowedPaths()
     allowed_paths.add(QA_BASEDIR, permanent=True)
@@ -112,7 +112,7 @@ def test_allowed_paths_reset():
     assert allowed_paths.get_all() == set()
 
 
-def test_allowed_paths_load_empty_or_invalid_yaml():
+def test_allowed_paths_load_empty_or_invalid_yaml() -> None:
     """Test loading empty or malformed YAML strings in AllowedPaths."""
     allowed_paths = AllowedPaths()
     allowed_paths.add(QA_BASEDIR, permanent=True)

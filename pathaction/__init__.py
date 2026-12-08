@@ -21,7 +21,7 @@
 from .pathactioncli import PathActionCli
 
 
-def command_line_interface():
+def command_line_interface() -> None:
     """Command line interface."""
     PathActionCli()  # pragma: no cover
 

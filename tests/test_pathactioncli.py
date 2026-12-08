@@ -22,7 +22,7 @@ import argparse
 import subprocess
 import sys
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 import yaml
@@ -39,7 +39,7 @@ EXIT_CODE_NH = 111
 
 
 @pytest.mark.parametrize("action_shell", [None, ["action-shell", "--eval"]])
-def test_global_shell_command(tmp_path, action_shell):
+def test_global_shell_command(tmp_path: Path, action_shell: list[str] | None) -> None:
     """Use the global command unless the action supplies its own."""
     action = {"path_match": "*", "shell": True, "command": "script"}
     if action_shell:
@@ -63,7 +63,9 @@ def test_global_shell_command(tmp_path, action_shell):
     assert call.call_args.args[0] == [*expected, "script"]
 
 
-def test_global_shell_command_executes_python(tmp_path, capfd):
+def test_global_shell_command_executes_python(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
     """Execute a real Python script using a global shell command."""
     config_file = tmp_path / ".pathaction.yaml"
     config_file.write_text(
@@ -91,7 +93,7 @@ def test_global_shell_command_executes_python(tmp_path, capfd):
     assert "hello global" in capfd.readouterr().out
 
 
-def test_action_shell_path_overrides_global_shell_command():
+def test_action_shell_path_overrides_global_shell_command() -> None:
     """An existing action-level shell path overrides the global command."""
     action = ActionCommand(
         "", {"shell": True, "shell_path": "local-shell", "command": "x"}
@@ -102,7 +104,9 @@ def test_action_shell_path_overrides_global_shell_command():
     assert call.call_args.kwargs["shell"] is True
 
 
-def test_global_shell_settings_warn_and_nearer_path_overrides(tmp_path, capsys):
+def test_global_shell_settings_warn_and_nearer_path_overrides(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Warn on conflicting options and honor a nearer legacy path."""
     parent = tmp_path / "parent.yaml"
     parent.write_text(
@@ -129,7 +133,9 @@ def test_global_shell_settings_warn_and_nearer_path_overrides(tmp_path, capsys):
     assert "shell_command" not in cfg.cfg["options"]
 
 
-def test_shell_command_executes_python(tmp_path, capfd):
+def test_shell_command_executes_python(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
     """An action can execute a script with an explicit interpreter command."""
     config_file = tmp_path / ".pathaction.yaml"
     config_file.write_text(
@@ -159,7 +165,9 @@ def test_shell_command_executes_python(tmp_path, capfd):
     assert "Hello world" in captured.out
 
 
-def test_shell_command_takes_precedence_over_action_shell_path(capsys):
+def test_shell_command_takes_precedence_over_action_shell_path(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Conflicting action settings warn and use shell_command."""
     action = ActionCommand(
         "",
@@ -177,7 +185,7 @@ def test_shell_command_takes_precedence_over_action_shell_path(capsys):
     assert call.call_args.args[0] == ["new-shell", "--eval", "script"]
 
 
-def test_action_shell_uses_explicit_arguments():
+def test_action_shell_uses_explicit_arguments() -> None:
     """Explicit shell arguments are passed directly to the configured executable."""
     action = ActionCommand(
         path_cfg="",
@@ -190,7 +198,9 @@ def test_action_shell_uses_explicit_arguments():
     assert "shell" not in call.call_args.kwargs
 
 
-def test_python_action_shell_executes_script(tmp_path, capfd):
+def test_python_action_shell_executes_script(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
     """Run a Python script using Python as the action's shell."""
     config_file = tmp_path / ".pathaction.yaml"
     config_file.write_text(
@@ -223,7 +233,7 @@ def test_python_action_shell_executes_script(tmp_path, capfd):
 
 
 @pytest.mark.parametrize("override", [True, False])
-def test_action_shell_path_overrides_global(tmp_path, override):
+def test_action_shell_path_overrides_global(tmp_path: Path, override: bool) -> None:
     """An action's shell path takes precedence, with the global path as fallback."""
     action = {"path_match": "*", "command": "echo test", "shell": True}
     if override:
@@ -262,14 +272,14 @@ def test_action_shell_path_overrides_global(tmp_path, override):
 
 
 @pytest.fixture()
-def allowed_dirs():
+def allowed_dirs() -> AllowedPaths:
     """Return an AllowedPaths instance with QA_BASEDIR temporarily allowed."""
     allow_dirs = AllowedPaths()
     allow_dirs.add(QA_BASEDIR, permanent=False)
     return allow_dirs
 
 
-def test_init_command_line_interface():
+def test_init_command_line_interface() -> None:
     """Test the module entry point."""
     with patch("pathaction.PathActionCli") as mock_cli:
         command_line_interface()
@@ -277,7 +287,9 @@ def test_init_command_line_interface():
 
 
 @patch("builtins.input", return_value="")
-def test_ask_user_press_enter(mock_input, allowed_dirs):
+def test_ask_user_press_enter(
+    mock_input: MagicMock, allowed_dirs: AllowedPaths
+) -> None:
     """Test ask_user_press_enter handles the prompt and halts successfully."""
     argv = [sys.argv[0], "mock.py", "-a"]
     with (
@@ -290,7 +302,9 @@ def test_ask_user_press_enter(mock_input, allowed_dirs):
     mock_input.assert_called_once()
 
 
-def test_handle_dir_permissions_disallow_error(capfd, allowed_dirs):
+def test_handle_dir_permissions_disallow_error(
+    capfd: pytest.CaptureFixture[str], allowed_dirs: AllowedPaths
+) -> None:
     """Test disallowed directory errors correctly."""
     argv = [sys.argv[0], "--disallow-dir", "/not/allowed/dir"]
     with (
@@ -305,7 +319,7 @@ def test_handle_dir_permissions_disallow_error(capfd, allowed_dirs):
 
 
 @patch("pathaction.pathactioncli.PathActionCli.load_cfg_files")
-def test_main_exceptions(mock_load, allowed_dirs):
+def test_main_exceptions(mock_load: MagicMock, allowed_dirs: AllowedPaths) -> None:
     """Test main exception blocks catching gracefully."""
     cli = PathActionCli.__new__(PathActionCli)
     cli.args = argparse.Namespace(confirm_after=False)
@@ -328,7 +342,7 @@ def test_main_exceptions(mock_load, allowed_dirs):
 
 
 @patch("pathaction.util.Util.ask_question")
-def test_ask_execute_again_options(mock_ask):
+def test_ask_execute_again_options(mock_ask: MagicMock) -> None:
     """Test prompting options and timeouts for re-executing."""
     cli = PathActionCli.__new__(PathActionCli)
     cli.args = argparse.Namespace(confirm_after=True)
@@ -345,7 +359,7 @@ def test_ask_execute_again_options(mock_ask):
     assert cli.ask_execute_again(cfg) is False
 
 
-def test_printing_methods():
+def test_printing_methods() -> None:
     """Test debug, verbose output and CLI result printing logic by hooking print."""
     cli = PathActionCli.__new__(PathActionCli)
     cli.args = argparse.Namespace(tag="main", confirm_before=False, confirm_after=False)
@@ -429,7 +443,7 @@ def test_printing_methods():
 
 
 @patch("pathaction.util.Util.ask_question")
-def test_confirm_execution(mock_ask):
+def test_confirm_execution(mock_ask: MagicMock) -> None:
     """Test prompting before execution handling."""
     cli = PathActionCli.__new__(PathActionCli)
     cli.args = argparse.Namespace(confirm_before=True)
@@ -444,7 +458,7 @@ def test_confirm_execution(mock_ask):
 
 
 @patch("pathaction.util.Util.error")
-def test_pathactioncli_dir_not_allowed(mock_error):
+def test_pathactioncli_dir_not_allowed(mock_error: MagicMock) -> None:
     """Test CLI exit code when the target file's directory is not allowed."""
     allowed_dirs = AllowedPaths()  # Do not use fixture; ensure it stays unauthorized
     target_file = QA_BASEDIR.joinpath("case1", "file.sh")
@@ -462,7 +476,9 @@ def test_pathactioncli_dir_not_allowed(mock_error):
 
 
 @patch("pathaction.util.Util.error")
-def test_pathactioncli_dir_not_allowed_directory(mock_error):
+def test_pathactioncli_dir_not_allowed_directory(
+    mock_error: MagicMock,
+) -> None:
     """Test CLI exit code when a directory is passed and it is not allowed."""
     allowed_dirs = AllowedPaths()  # Do not use fixture; ensure it stays unauthorized
     target_dir = QA_BASEDIR.joinpath("case1")
@@ -479,7 +495,7 @@ def test_pathactioncli_dir_not_allowed_directory(mock_error):
     assert f"not allowed: '{target_dir}'" in mock_error.call_args[0][0]
 
 
-def test_pathactioncli(allowed_dirs: AllowedPaths):
+def test_pathactioncli(allowed_dirs: AllowedPaths) -> None:
     """Test CLI execution on a single allowed file."""
     argv = [sys.argv[0], str(QA_BASEDIR.joinpath("case1", "file.sh"))]
     with (
@@ -495,7 +511,7 @@ def test_pathactioncli(allowed_dirs: AllowedPaths):
     assert exitinfo.value.code == EXIT_CODE_SH
 
 
-def test_pathactioncli_error_between_2_success(allowed_dirs: AllowedPaths):
+def test_pathactioncli_error_between_2_success(allowed_dirs: AllowedPaths) -> None:
     """Test CLI exit code when a command fails between two successful commands."""
     argv = [sys.argv[0], str(QA_BASEDIR.joinpath("case1", "file.nh"))]
     with (
@@ -511,7 +527,9 @@ def test_pathactioncli_error_between_2_success(allowed_dirs: AllowedPaths):
     assert exitinfo.value.code == EXIT_CODE_NH
 
 
-def test_pathactioncli_error_between_2_successful_files(allowed_dirs: AllowedPaths):
+def test_pathactioncli_error_between_2_successful_files(
+    allowed_dirs: AllowedPaths,
+) -> None:
     """Test CLI exit code when processing multiple files with an error."""
     argv = [
         sys.argv[0],
@@ -531,7 +549,7 @@ def test_pathactioncli_error_between_2_successful_files(allowed_dirs: AllowedPat
     assert exitinfo.value.code == EXIT_CODE_NH
 
 
-def test_pathactioncli_no_filenames(allowed_dirs: AllowedPaths):
+def test_pathactioncli_no_filenames(allowed_dirs: AllowedPaths) -> None:
     """Test CLI exit code when no filenames are passed."""
     with (
         patch.object(sys, "argv", [sys.argv[0]]),
@@ -541,7 +559,7 @@ def test_pathactioncli_no_filenames(allowed_dirs: AllowedPaths):
     assert exitinfo.value.code == 1
 
 
-def test_pathactioncli_require_tty(allowed_dirs: AllowedPaths):
+def test_pathactioncli_require_tty(allowed_dirs: AllowedPaths) -> None:
     """Test CLI exit code when require_tty is True and stdin is not a TTY."""
     argv = [sys.argv[0], str(QA_BASEDIR.joinpath("case1", "file.py"))]
     with (
@@ -558,7 +576,7 @@ def test_pathactioncli_require_tty(allowed_dirs: AllowedPaths):
     assert exitinfo.value.code == 1
 
 
-def test_pathactioncli_dir_permission_flags(tmp_path: Path):
+def test_pathactioncli_dir_permission_flags(tmp_path: Path) -> None:
     """Test --allow-dir, --list-allowed-dirs, --disallow-dir, and --list flags."""
     cfg_file = tmp_path / "permissions.yml"
     allowed_dirs = AllowedPaths()
@@ -629,7 +647,7 @@ def test_pathactioncli_dir_permission_flags(tmp_path: Path):
         assert exitinfo.value.code == 1
 
 
-def test_pathactioncli_confirm_before_and_after(allowed_dirs: AllowedPaths):
+def test_pathactioncli_confirm_before_and_after(allowed_dirs: AllowedPaths) -> None:
     """Test --confirm-before and --confirm-after interactive flows."""
     target_file = str(QA_BASEDIR.joinpath("case1", "file.py"))
 

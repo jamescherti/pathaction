@@ -40,7 +40,7 @@ if sys.platform != "win32":
 
 import jinja2
 import schema
-import yaml  # type: ignore
+import yaml
 
 from .exceptions import PathActionError
 from .util import Util
@@ -107,7 +107,7 @@ class MatchMethods:
         return bool(fnmatch.fnmatch(file_mime, string))
 
 
-class ActionCommand(UserDict):
+class ActionCommand(UserDict[str, Any]):
     """Represent a command in an action."""
 
     match_methods: ClassVar[list[tuple[str, Any, bool]]] = [
@@ -139,43 +139,29 @@ class ActionCommand(UserDict):
     }
 
     schema_action_command: ClassVar[dict[Any, Any]] = {
-        schema.Optional("tags"): schema.Or(str, [str]),  # type: ignore
-        schema.Optional("mimetype_match"): schema.Or(str, [str]),  # type: ignore
-        schema.Optional("mimetype_match_exclude"): schema.Or(
-            str,
-            [str],  # type: ignore
-        ),
-        schema.Optional("mimetype_regex"): schema.Or(str, [str]),  # type: ignore
-        schema.Optional("mimetype_regex_exclude"): schema.Or(
-            str,
-            [str],  # type: ignore
-        ),
-        schema.Optional("mimetype"): schema.Or(str, [str]),  # type: ignore
-        schema.Optional("mimetype_exclude"): schema.Or(str, [str]),  # type: ignore
-        schema.Optional("path_regex"): schema.Or(str, [str]),  # type: ignore
-        schema.Optional("path_regex_exclude"): schema.Or(str, [str]),  # type: ignore
-        schema.Optional("path_regex_case"): schema.Or(str, [str]),  # type: ignore
-        schema.Optional("path_regex_case_exclude"): schema.Or(
-            str,
-            [str],  # type: ignore
-        ),
-        schema.Optional("path_match"): schema.Or(str, [str]),  # type: ignore
-        schema.Optional("path_match_exclude"): schema.Or(str, [str]),  # type: ignore
-        schema.Optional("path_match_case"): schema.Or(str, [str]),  # type: ignore
-        schema.Optional("path_match_case_exclude"): schema.Or(
-            str,
-            [str],  # type: ignore
-        ),
+        schema.Optional("tags"): schema.Or(str, [str]),
+        schema.Optional("mimetype_match"): schema.Or(str, [str]),
+        schema.Optional("mimetype_match_exclude"): schema.Or(str, [str]),
+        schema.Optional("mimetype_regex"): schema.Or(str, [str]),
+        schema.Optional("mimetype_regex_exclude"): schema.Or(str, [str]),
+        schema.Optional("mimetype"): schema.Or(str, [str]),
+        schema.Optional("mimetype_exclude"): schema.Or(str, [str]),
+        schema.Optional("path_regex"): schema.Or(str, [str]),
+        schema.Optional("path_regex_exclude"): schema.Or(str, [str]),
+        schema.Optional("path_regex_case"): schema.Or(str, [str]),
+        schema.Optional("path_regex_case_exclude"): schema.Or(str, [str]),
+        schema.Optional("path_match"): schema.Or(str, [str]),
+        schema.Optional("path_match_exclude"): schema.Or(str, [str]),
+        schema.Optional("path_match_case"): schema.Or(str, [str]),
+        schema.Optional("path_match_case_exclude"): schema.Or(str, [str]),
         schema.Optional("comment"): str,
         schema.Optional("timeout"): int,
         schema.Optional("shell"): bool,
         schema.Optional("shell_path"): str,
         schema.Optional("shell_args"): [str],
         schema.Optional("shell_command"): schema.And([str], len),
-        schema.Optional("list_commands"): [
-            schema.Or(str, [str])  # type: ignore
-        ],
-        schema.Optional("command"): schema.Or(str, [str]),  # type: ignore
+        schema.Optional("list_commands"): [schema.Or(str, [str])],
+        schema.Optional("command"): schema.Or(str, [str]),
         schema.Optional("cwd"): str,
         schema.Optional("stdout"): str,
         schema.Optional("stderr"): str,
@@ -188,7 +174,7 @@ class ActionCommand(UserDict):
         "tags": "main",
     }
 
-    def __init__(self, path_cfg: str | Path, action_dict: dict) -> None:
+    def __init__(self, path_cfg: str | Path, action_dict: dict[str, Any]) -> None:
         """Initialize the ActionCommand class."""
         super().__init__()
 
@@ -237,7 +223,7 @@ class ActionCommand(UserDict):
 
                 for regex in list_regex:
                     try:
-                        re.compile(regex)  # type: ignore
+                        re.compile(regex)
                     except re.error as err:
                         err_str = (
                             f"the regular expression '{regex}' "
@@ -279,7 +265,7 @@ class ActionCommand(UserDict):
         timeout: float = 0,
         debug: bool = False,
         shell_command: list[str] | None = None,
-    ) -> tuple[str | list, int]:
+    ) -> tuple[str | list[str], int]:
         """Execute a command.
 
         Returns:
@@ -297,7 +283,7 @@ class ActionCommand(UserDict):
 
         # Initialize cmd and errno to prevent UnboundLocalError if
         # list_commands is an empty list.
-        cmd: str | list = ""
+        cmd: str | list[str] = ""
         errno: int = 0
 
         for cmd in list_commands:
@@ -342,7 +328,7 @@ class ActionCommand(UserDict):
             kwargs: dict[str, Any] = {}
             kwargs["cwd"] = cwd
             if timeout > 0.0:
-                kwargs["timeout"] = timeout  # type: ignore
+                kwargs["timeout"] = timeout
 
             with contextlib.ExitStack() as stack:
                 stdout_path: Path | None = None
@@ -385,22 +371,22 @@ class ActionCommand(UserDict):
                 if shell and shell_command is not None:
                     errno = subprocess.call(
                         [*shell_command, str(cmd)],
-                        **kwargs,  # type: ignore
+                        **kwargs,
                     )
                 elif shell and "shell_args" in self:
                     errno = subprocess.call(
                         [shell_path, *self["shell_args"], str(cmd)],
-                        **kwargs,  # type: ignore
+                        **kwargs,
                     )
                 elif shell:
                     errno = subprocess.call(
                         cmd,
                         shell=True,  # nosec: B602
                         executable=shell_path,
-                        **kwargs,  # type: ignore
+                        **kwargs,
                     )
                 else:
-                    errno = subprocess.call(cmd, **kwargs)  # type: ignore
+                    errno = subprocess.call(cmd, **kwargs)
 
             if errno != 0:
                 break
@@ -444,9 +430,9 @@ class PathActionCfg:
         self.source_code: Path = Path(source_code)
 
         # The data
-        self.env: dict = {}
+        self.env: dict[str, str] = {}
         self.loaded_yaml_path: list[str] = []
-        self.cfg: dict = {}
+        self.cfg: dict[str, Any] = {}
 
         # reset and load all ".pathaction.yaml" files
         self.reset()
@@ -829,10 +815,10 @@ class PathActionCfg:
 
     def _jinja2_render(
         self,
-        arg: str | list | dict | int | float | bool,
+        arg: str | list[Any] | dict[str, Any] | int | float | bool,
         cwd: str,
         default_cwd: str | None = None,
-    ) -> str | list | dict | int | float | bool:
+    ) -> str | list[Any] | dict[str, Any] | int | float | bool:
         """Find and replace jinja2 variables like {{ file }}.
 
         Parameters:

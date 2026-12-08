@@ -23,7 +23,8 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from unittest.mock import patch
+from typing import Any
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -39,7 +40,7 @@ from pathaction.pathactioncfg import (
 QA_BASEDIR = Path(__file__).resolve().parent / "pathactioncfg_cases"
 
 
-def test_get_default_shell(monkeypatch: pytest.MonkeyPatch):
+def test_get_default_shell(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test get_default_shell() fallbacks and edge cases."""
     from pathaction.pathactioncfg import get_default_shell  # noqa: PLC0415
 
@@ -60,7 +61,7 @@ def test_get_default_shell(monkeypatch: pytest.MonkeyPatch):
             assert get_default_shell() == "/bin/bash"
 
 
-def test_win32_shell_and_quote():
+def test_win32_shell_and_quote() -> None:
     """Test win32 specific functions."""
     with patch("sys.platform", "win32"):
         # quote
@@ -74,28 +75,28 @@ def test_win32_shell_and_quote():
             assert get_default_shell() == "C:\\Windows\\System32\\cmd.exe"
 
 
-def test_mimetype_exact_match():
+def test_mimetype_exact_match() -> None:
     """Test exact mimetype match method."""
     with patch("mimetypes.guess_type", return_value=("text/plain", None)):
         assert MatchMethods.mimetype("file.txt", "text/plain") is True
         assert MatchMethods.mimetype("file.txt", "text/html") is False
 
 
-def test_mimetype_glob_match():
+def test_mimetype_glob_match() -> None:
     """Test glob mimetype match method."""
     with patch("mimetypes.guess_type", return_value=("text/plain", None)):
         assert MatchMethods.mimetype_match("file.txt", "text/*") is True
         assert MatchMethods.mimetype_match("file.txt", "image/*") is False
 
 
-def test_action_command_empty_cmd():
+def test_action_command_empty_cmd() -> None:
     """Test empty command error."""
     action = ActionCommand(".pathaction.yaml", {"command": "   ", "shell": False})
     with pytest.raises(PathActionError, match="the command is empty"):
         action.run(sys.executable)
 
 
-def test_action_command_absolute_cwd():
+def test_action_command_absolute_cwd() -> None:
     """Test absolute path handling in action cwd."""
     abs_cwd = os.path.abspath("/absolute/path/dir")  # noqa: PTH100
     cfg = PathActionCfg(str(QA_BASEDIR / "case1" / "file.py"))
@@ -107,24 +108,25 @@ def test_action_command_absolute_cwd():
     assert cwd == os.path.normpath(abs_cwd)
 
 
-def test_load_all_cfg_root_dir():
+def test_load_all_cfg_root_dir() -> None:
     """Test limit boundary when resolving from root directory."""
     cfg = PathActionCfg("/")
     cfg.load_all_cfg(limit=5)
     # Ensures no infinite loop and gracefully stops at root.
 
 
-def test_pathactioncfg_cwd_in_cwd():
+def test_pathactioncfg_cwd_in_cwd() -> None:
     """Test using the cwd variable inside the cwd option."""
     source_code = QA_BASEDIR.joinpath("case1", "file3.nh")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
     pathactioncfg.load_all_cfg(limit=1)
     actioncommand = pathactioncfg.find_command("main")
+    assert actioncommand is not None
     assert Path(actioncommand["cwd"]).name == "test_cwd"
     assert Path(actioncommand["cwd"]).parent.name == "case1"
 
 
-def test_pathactioncfg_jinja_render(monkeypatch: pytest.MonkeyPatch):
+def test_pathactioncfg_jinja_render(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test rendering Jinja2 templates and filters in PathActionCfg."""
     # FILE: file.py
     source_code = QA_BASEDIR.joinpath("case1", "file.py")
@@ -288,7 +290,7 @@ def test_pathactioncfg_jinja_render(monkeypatch: pytest.MonkeyPatch):
     )
 
 
-def test_pathactioncfg_directory_load_all_cfg():
+def test_pathactioncfg_directory_load_all_cfg() -> None:
     """Test loading configuration files when the target is a directory."""
     source_code = QA_BASEDIR.joinpath("case1")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
@@ -298,7 +300,7 @@ def test_pathactioncfg_directory_load_all_cfg():
     ]
 
 
-def test_pathactioncfg_cwd_in_path_match():
+def test_pathactioncfg_cwd_in_path_match() -> None:
     """Test using the cwd variable in path_match."""
     source_code = QA_BASEDIR.joinpath("case1", "file4.bash")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
@@ -308,7 +310,7 @@ def test_pathactioncfg_cwd_in_path_match():
     assert Path(str(actioncommand["path_match"])).parent.name == "case1"
 
 
-def test_pathactioncfg_reset():
+def test_pathactioncfg_reset() -> None:
     """Test resetting PathActionCfg state."""
     source_code = QA_BASEDIR.joinpath("case1", "file.py")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
@@ -322,7 +324,7 @@ def test_pathactioncfg_reset():
     }
 
 
-def test_pathactioncfg_test_case_schema_error():
+def test_pathactioncfg_test_case_schema_error() -> None:
     """Test handling of schema errors in configuration files."""
     source_code = QA_BASEDIR.joinpath("case2_schema_error", "file.py")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
@@ -330,7 +332,7 @@ def test_pathactioncfg_test_case_schema_error():
         pathactioncfg.load_all_cfg(limit=1)
 
 
-def test_pathactioncfg_test_case_more_than_one_cfg():
+def test_pathactioncfg_test_case_more_than_one_cfg() -> None:
     """Test error raised when multiple config files exist in the same directory."""
     source_code = QA_BASEDIR.joinpath("case3_two_cfg_files", "file.py")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
@@ -338,7 +340,7 @@ def test_pathactioncfg_test_case_more_than_one_cfg():
         pathactioncfg.load_all_cfg(limit=1)
 
 
-def test_pathactioncfg_test_case_shell_does_not_exist():
+def test_pathactioncfg_test_case_shell_does_not_exist() -> None:
     """Test error raised when the configured shell does not exist."""
     source_code = QA_BASEDIR.joinpath("case4_shell", "file.py")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
@@ -346,7 +348,7 @@ def test_pathactioncfg_test_case_shell_does_not_exist():
         pathactioncfg.load_all_cfg(limit=1)
 
 
-def test_pathactioncfg_test_case_yaml_syntax():
+def test_pathactioncfg_test_case_yaml_syntax() -> None:
     """Test error raised on invalid YAML syntax."""
     source_code = QA_BASEDIR.joinpath("case5_yaml_syntax", "file.py")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
@@ -354,7 +356,7 @@ def test_pathactioncfg_test_case_yaml_syntax():
         pathactioncfg.load_all_cfg(limit=1)
 
 
-def test_pathactioncfg_test_case_invalid_regex():
+def test_pathactioncfg_test_case_invalid_regex() -> None:
     """Test error raised on invalid regular expressions."""
     source_code = QA_BASEDIR.joinpath("case6_invalid_regex", "file.py")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
@@ -362,43 +364,47 @@ def test_pathactioncfg_test_case_invalid_regex():
         pathactioncfg.load_all_cfg(limit=1)
 
 
-def test_pathactioncfg_test_case_mimetype():
+def test_pathactioncfg_test_case_mimetype() -> None:
     """Test matching actions by file mimetype."""
     source_code = QA_BASEDIR.joinpath("case7_mimetype", "file.py")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
     pathactioncfg.load_all_cfg(limit=1)
     actioncommand = pathactioncfg.find_command("main")
+    assert actioncommand is not None
     assert actioncommand["list_commands"] == ["false is good"]
 
 
-def test_pathactioncfg_test_case_mimetype_regex():
+def test_pathactioncfg_test_case_mimetype_regex() -> None:
     """Test matching actions by mimetype regular expression."""
     source_code = QA_BASEDIR.joinpath("case7_mimetype", "file.py")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
     pathactioncfg.load_all_cfg(limit=1)
     actioncommand = pathactioncfg.find_command("main")
+    assert actioncommand is not None
     assert actioncommand["list_commands"] == ["false is good"]
 
 
-def test_pathactioncfg_test_case_mimetype_match():
+def test_pathactioncfg_test_case_mimetype_match() -> None:
     """Test matching actions by mimetype glob pattern."""
     source_code = QA_BASEDIR.joinpath("case7_mimetype", "file.txt")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
     pathactioncfg.load_all_cfg(limit=1)
     actioncommand = pathactioncfg.find_command("main")
+    assert actioncommand is not None
     assert actioncommand["list_commands"] == ["false this is a text file"]
 
 
-def test_pathactioncfg_test_case_mimetype_empty_file():
+def test_pathactioncfg_test_case_mimetype_empty_file() -> None:
     """Test matching actions when the target file has no mimetype."""
     source_code = QA_BASEDIR.joinpath("case10_mimetype_empty", "empty")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
     pathactioncfg.load_all_cfg(limit=1)
     actioncommand = pathactioncfg.find_command("main")
+    assert actioncommand is not None
     assert actioncommand["list_commands"] == ["true there is no mimetype"]
 
 
-def test_pathactioncfg_test_case_conflict_command_list_commands():
+def test_pathactioncfg_test_case_conflict_command_list_commands() -> None:
     """Test error raised when both command and list_commands are specified."""
     source_code = QA_BASEDIR.joinpath(
         "case8_conflict_list_commands_command", "file.txt"
@@ -408,7 +414,7 @@ def test_pathactioncfg_test_case_conflict_command_list_commands():
         pathactioncfg.load_all_cfg(limit=1)
 
 
-def test_pathactioncfg_path_match_cwd():
+def test_pathactioncfg_path_match_cwd() -> None:
     """Test jinja2 variables in patterns."""
     source_code = QA_BASEDIR.joinpath("case9_path_match_cwd", "file.py")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
@@ -418,7 +424,7 @@ def test_pathactioncfg_path_match_cwd():
     assert actioncommand["command"] == "true"
 
 
-def test_pathactioncfg_options_jinja2():
+def test_pathactioncfg_options_jinja2() -> None:
     """Test rendering Jinja2 templates in the options section."""
     source_code = QA_BASEDIR.joinpath("case11_options_jinja2", "file4.bash")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
@@ -427,13 +433,13 @@ def test_pathactioncfg_options_jinja2():
     assert "sh" in options["shell_path"] or options["shell_path"]
 
 
-def test_pathactioncfg_file_does_not_have_to_exist():
+def test_pathactioncfg_file_does_not_have_to_exist() -> None:
     """Test initializing PathActionCfg with a non-existent file."""
     source_code = QA_BASEDIR.joinpath("case1", "doesnotexist.py")
     PathActionCfg(source_code=str(source_code))
 
 
-def test_pathactioncfg_test_case_matches():
+def test_pathactioncfg_test_case_matches() -> None:
     """Test matching actions against various path and regex rules."""
     source_code = QA_BASEDIR.joinpath("case1", "file.exists")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
@@ -446,6 +452,7 @@ def test_pathactioncfg_test_case_matches():
     pathactioncfg = PathActionCfg(source_code=str(source_code))
     pathactioncfg.load_all_cfg(limit=1)
     actioncommand = pathactioncfg.find_command("main")
+    assert actioncommand is not None
     cwd = actioncommand["cwd"]
     path_cfg = actioncommand["path_cfg"]
     del actioncommand["cwd"]
@@ -453,7 +460,7 @@ def test_pathactioncfg_test_case_matches():
     assert Path(cwd).parent.name == "case1"
     assert Path(path_cfg).parent.name == "case1"
 
-    assert actioncommand == {
+    assert actioncommand.data == {
         "shell": True,
         "list_commands": ["true lynx /dev/null"],
         "path_match": ["*.html", "*.htm"],
@@ -467,6 +474,7 @@ def test_pathactioncfg_test_case_matches():
     pathactioncfg = PathActionCfg(source_code=str(source_code))
     pathactioncfg.load_all_cfg(limit=1)
     actioncommand = pathactioncfg.find_command("main")
+    assert actioncommand is not None
     assert actioncommand["list_commands"] == [["/usr/bin/env", "sh", "file.sh"]]
     assert actioncommand["path_regex"] == [r".*\.sh"]
 
@@ -479,6 +487,7 @@ def test_pathactioncfg_test_case_matches():
         actioncommand = pathactioncfg.find_command("not_found")
 
     actioncommand = pathactioncfg.find_command("main")
+    assert actioncommand is not None
     assert actioncommand["list_commands"] == ["python file.py"]
     assert actioncommand["path_match"] == ["*.py"]
     assert actioncommand["path_cfg"].endswith(os.sep + ".pathaction.yaml") is True
@@ -494,7 +503,7 @@ def test_pathactioncfg_test_case_matches():
     )
 
 
-def test_pathactioncfg_stdout_stderr(tmp_path: Path):
+def test_pathactioncfg_stdout_stderr(tmp_path: Path) -> None:
     """Test redirecting stdout and stderr to files in ActionCommand."""
     source_code = QA_BASEDIR.joinpath("case12_stdout_stderr", "stdout_stderr")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
@@ -502,7 +511,7 @@ def test_pathactioncfg_stdout_stderr(tmp_path: Path):
     actioncommand = pathactioncfg.find_command("main")
     assert actioncommand is not None
 
-    def mock_call(cmd, **kwargs):
+    def mock_call(cmd: Any, **kwargs: Any) -> int:
         if kwargs.get("stdout"):
             kwargs["stdout"].write(b"stdout_test\n")
         if (kwargs.get("stderr") and kwargs["stderr"] != kwargs["stdout"]) or (
@@ -549,7 +558,7 @@ def test_pathactioncfg_stdout_stderr(tmp_path: Path):
                         ]
 
 
-def test_pathactioncfg_jinja_extra_filters():
+def test_pathactioncfg_jinja_extra_filters() -> None:
     """Test shebang_list, shebang_quote, realpath, which, and quote errors."""
     source_code = QA_BASEDIR.joinpath("case1", "file.py")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
@@ -584,7 +593,7 @@ def test_pathactioncfg_jinja_extra_filters():
     assert pathactioncfg._jinja2_render("{{ [true] | quote }}", cwd=anchor) == "[True]"
 
 
-def test_pathactioncfg_jinja_nested_structures():
+def test_pathactioncfg_jinja_nested_structures() -> None:
     """Test _jinja2_render with nested lists, dicts, and non-string scalars."""
     source_code = QA_BASEDIR.joinpath("case1", "file.py")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
@@ -604,7 +613,7 @@ def test_pathactioncfg_jinja_nested_structures():
     assert pathactioncfg._jinja2_render(42, cwd=anchor) == 42
 
 
-def test_pathactioncfg_exclude_rules():
+def test_pathactioncfg_exclude_rules() -> None:
     """Test action exclusion rules in find_command."""
     source_code = QA_BASEDIR.joinpath("case1", "file.py")
     pathactioncfg = PathActionCfg(source_code=str(source_code))
@@ -639,7 +648,7 @@ def test_pathactioncfg_exclude_rules():
     )
 
 
-def test_pathactioncfg_option_last(tmp_path: Path):
+def test_pathactioncfg_option_last(tmp_path: Path) -> None:
     """Test the 'last' option discarding parent configurations."""
     parent_cfg = tmp_path / ".pathaction.yaml"
     parent_cfg.write_text(
@@ -700,7 +709,9 @@ def test_windows_shell_builtin_pipe_and_redirection(
 
 
 @patch("os.access", return_value=True)
-def test_pathactioncfg_sequential_vars(mock_access, tmp_path: Path):
+def test_pathactioncfg_sequential_vars(
+    mock_access: MagicMock, tmp_path: Path
+) -> None:
     """Test sequential rendering of vars and options within the same config."""
     cfg_file = tmp_path / ".pathaction.yaml"
     cfg_file.write_text(
@@ -722,7 +733,7 @@ def test_pathactioncfg_sequential_vars(mock_access, tmp_path: Path):
     assert pathactioncfg.cfg["options"]["shell_path"] == "hello world shell"
 
 
-def test_pathactioncfg_merge_parent_child_dirs(tmp_path: Path):
+def test_pathactioncfg_merge_parent_child_dirs(tmp_path: Path) -> None:
     """Test merging vars, options, and actions from parent and child directories."""
     # 1. Setup Parent Directory and Config
     parent_dir = tmp_path
@@ -790,7 +801,7 @@ def test_pathactioncfg_merge_parent_child_dirs(tmp_path: Path):
     assert action_child["command"] == "child_cmd"
 
 
-def test_pathactioncfg_cwd_variable_vs_filter(tmp_path: Path):
+def test_pathactioncfg_cwd_variable_vs_filter(tmp_path: Path) -> None:
     """Test that {{ cwd }} variable is the default cwd, but use execution cwd."""
     cfg_file = tmp_path / ".pathaction.yaml"
     cfg_file.write_text(

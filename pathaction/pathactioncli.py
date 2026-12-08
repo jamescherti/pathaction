@@ -523,7 +523,7 @@ class PathActionCli:
             timeout = pathaction_cfg.cfg["options"]["timeout"]
 
         # String command: use the shell
-        (cmd, errno) = tag.run(  # type: ignore
+        (cmd, errno) = tag.run(
             shell_path=pathaction_cfg.cfg["options"]["shell_path"],
             timeout=timeout,
             debug=pathaction_cfg.debug,
@@ -531,7 +531,7 @@ class PathActionCli:
         )
 
         self._print_execution_result(pathaction_cfg, tag, cmd, errno)
-        return errno  # type: ignore
+        return errno
 
     def _confirm_execution(self) -> bool:
         """Ask the user to confirm execution if required."""
@@ -554,15 +554,15 @@ class PathActionCli:
 
         Util.pcolor(Util.COLOR_TEXT, "Run command arguments:", prefix="[RUN COMMAND] ")
 
-        if "command" in tag:  # type: ignore
-            Util.pcolor(Util.COLOR_TEXT, "  - command: " + str(tag["command"]))  # type: ignore
-        if "list_commands" in tag:  # type: ignore
+        if "command" in tag:
+            Util.pcolor(Util.COLOR_TEXT, "  - command: " + str(tag["command"]))
+        if "list_commands" in tag:
             Util.pcolor(
                 Util.COLOR_TEXT,
                 "  - list commands: " + str(tag["list_commands"]),
-            )  # type: ignore
-        Util.pcolor(Util.COLOR_TEXT, "  - shell: " + str(tag.shell))  # type: ignore
-        Util.pcolor(Util.COLOR_TEXT, "  - cwd: " + str(tag.cwd))  # type: ignore
+            )
+        Util.pcolor(Util.COLOR_TEXT, "  - shell: " + str(tag.shell))
+        Util.pcolor(Util.COLOR_TEXT, "  - cwd: " + str(tag.cwd))
 
     def _print_execution_result(
         self, pathaction_cfg: PathActionCfg, tag: ActionCommand, cmd: Any, errno: int
