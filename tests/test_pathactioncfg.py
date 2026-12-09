@@ -709,9 +709,7 @@ def test_windows_shell_builtin_pipe_and_redirection(
 
 
 @patch("os.access", return_value=True)
-def test_pathactioncfg_sequential_vars(
-    mock_access: MagicMock, tmp_path: Path
-) -> None:
+def test_pathactioncfg_sequential_vars(mock_access: MagicMock, tmp_path: Path) -> None:
     """Test sequential rendering of vars and options within the same config."""
     cfg_file = tmp_path / ".pathaction.yaml"
     cfg_file.write_text(
