@@ -72,8 +72,8 @@ def platform_quote(text: str) -> str:
     """Return a shell-escaped version of the string for the current platform."""
     if sys.platform == "win32":
         return subprocess.list2cmdline([text])
-
-    return shlex.quote(text)
+    else:
+        return shlex.quote(text)
 
 
 class MatchMethods:
