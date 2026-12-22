@@ -18,6 +18,8 @@
 #
 """Test the class AllowedPaths()."""
 
+# ruff: noqa: SLF001  # tests deliberately exercise private members
+
 from pathlib import Path
 
 from pathaction.allowed_paths import AllowedPaths

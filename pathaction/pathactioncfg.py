@@ -51,29 +51,27 @@ def get_default_shell() -> str:
     if sys.platform == "win32":
         comspec = os.environ.get("COMSPEC", "cmd.exe")
         return shutil.which(comspec) or comspec
-    else:
-        try:
-            # pylint: disable=possibly-used-before-assignment
-            shell = pwd.getpwuid(os.getuid()).pw_shell
-            if shell:
-                return shell
-        except KeyError:
-            pass
+    try:
+        # pylint: disable=possibly-used-before-assignment
+        shell = pwd.getpwuid(os.getuid()).pw_shell
+        if shell:
+            return shell
+    except KeyError:
+        pass
 
-        # Handle POSIX edge cases: When running inside a container with an arbitrary UID
-        # (for example, docker run --user 10001:10001), that UID often has no entry in
-        # /etc/passwd. In this specific case, calling pwd.getpwuid(os.getuid()) raises
-        # KeyError.
-        os_shell = os.environ.get("SHELL")
-        return (str(os_shell) if os_shell else None) or shutil.which("sh") or "/bin/sh"
+    # Handle POSIX edge cases: When running inside a container with an arbitrary UID
+    # (for example, docker run --user 10001:10001), that UID often has no entry in
+    # /etc/passwd. In this specific case, calling pwd.getpwuid(os.getuid()) raises
+    # KeyError.
+    os_shell = os.environ.get("SHELL")
+    return (str(os_shell) if os_shell else None) or shutil.which("sh") or "/bin/sh"
 
 
 def platform_quote(text: str) -> str:
     """Return a shell-escaped version of the string for the current platform."""
     if sys.platform == "win32":
         return subprocess.list2cmdline([text])
-    else:
-        return shlex.quote(text)
+    return shlex.quote(text)
 
 
 class MatchMethods:
@@ -199,7 +197,7 @@ class ActionCommand(UserDict[str, Any]):
             self.default_cwd = "" if path_cfg_parent == Path() else str(path_cfg_parent)
             self["path_cfg"] = str(path_cfg)
         else:
-            # TODO path_cfg shouldn't be empty
+            # TODO: path_cfg shouldn't be empty
             self.default_cwd = ""
             self["path_cfg"] = ""
 
@@ -240,7 +238,7 @@ class ActionCommand(UserDict[str, Any]):
             )
             raise PathActionError(err_str)
 
-    def __getattr__(self, key: str) -> Any:
+    def __getattr__(self, key: str) -> Any:  # noqa: ANN401  (dict-backed attributes)
         """Retrieve attribute."""
         # Raise AttributeError instead of KeyError to comply with Python's data model
         # (fixes hasattr, getattr with default, and copy).
@@ -259,10 +257,99 @@ class ActionCommand(UserDict[str, Any]):
 
         return default
 
+    @staticmethod
+    def _prepare_command(
+        cmd: str | list[str], *, shell: bool, cwd: str
+    ) -> str | list[str]:
+        """Normalize a command for execution with or without a shell."""
+        if shell:
+            if isinstance(cmd, list):
+                cmd = subprocess.list2cmdline(cmd)
+        else:
+            cmd = (
+                shlex.split(cmd, posix=(sys.platform != "win32"))
+                if isinstance(cmd, str)
+                else deepcopy(cmd)
+            )
+            if not cmd:
+                raise PathActionError("the command is empty.")
+
+            cmd_path = Util.which(cmd[0], cwd=cwd)
+            cmd[0] = str(cmd_path)
+        return cmd
+
+    def _open_output_files(
+        self, stack: contextlib.ExitStack, cwd: str, kwargs: dict[str, Any]
+    ) -> None:
+        """Open the configured stdout and stderr redirection files into kwargs."""
+        stdout_path: Path | None = None
+        stderr_path: Path | None = None
+
+        if self.get("stdout"):
+            p_out = Path(self["stdout"])
+            stdout_path = p_out if p_out.is_absolute() else Path(cwd) / p_out
+
+        if self.get("stderr"):
+            p_err = Path(self["stderr"])
+            stderr_path = p_err if p_err.is_absolute() else Path(cwd) / p_err
+
+        # Check that BOTH stdout_path and stderr_path exist before
+        # calling .samefile(), otherwise .samefile() raises FileNotFoundError
+        # when stdout_path exists but stderr_path does not.
+        if (
+            stdout_path
+            and stderr_path
+            and (
+                (
+                    stdout_path.exists()
+                    and stderr_path.exists()
+                    and stdout_path.samefile(stderr_path)
+                )
+                or (stdout_path.resolve() == stderr_path.resolve())
+            )
+        ):
+            kwargs["stdout"] = stack.enter_context(stdout_path.open("wb"))
+            kwargs["stderr"] = kwargs["stdout"]
+            stdout_path = None
+            stderr_path = None
+
+        if stdout_path:
+            kwargs["stdout"] = stack.enter_context(stdout_path.open("wb"))
+
+        if stderr_path:
+            kwargs["stderr"] = stack.enter_context(stderr_path.open("wb"))
+
+    def _call_subprocess(
+        self,
+        cmd: str | list[str],
+        *,
+        shell: bool,
+        shell_path: str,
+        shell_command: list[str] | None,
+        kwargs: dict[str, Any],
+    ) -> int:
+        """Execute the command in a subprocess and return its exit code."""
+        if shell and shell_command is not None:
+            return subprocess.call([*shell_command, str(cmd)], **kwargs)
+        if shell and "shell_args" in self:
+            return subprocess.call(
+                [shell_path, *self["shell_args"], str(cmd)],
+                **kwargs,
+            )
+        if shell:
+            return subprocess.call(  # noqa: S602  # nosec: B602 (user-defined commands)
+                cmd,
+                shell=True,
+                executable=shell_path,
+                **kwargs,
+            )
+        return subprocess.call(cmd, **kwargs)
+
     def run(
         self,
         shell_path: str,
         timeout: float = 0,
+        *,
         debug: bool = False,
         shell_command: list[str] | None = None,
     ) -> tuple[str | list[str], int]:
@@ -310,20 +397,7 @@ class ActionCommand(UserDict[str, Any]):
                 raise TypeError("'cmd' has to be a list or a string")
 
             cwd = self["cwd"]
-            if shell:
-                if isinstance(cmd, list):
-                    cmd = subprocess.list2cmdline(cmd)
-            else:
-                cmd = (
-                    shlex.split(cmd, posix=(sys.platform != "win32"))
-                    if isinstance(cmd, str)
-                    else deepcopy(cmd)
-                )
-                if not cmd:
-                    raise PathActionError("the command is empty.")
-
-                cmd_path = Util.which(cmd[0], cwd=cwd)
-                cmd[0] = str(cmd_path)
+            cmd = self._prepare_command(cmd, shell=shell, cwd=cwd)
 
             kwargs: dict[str, Any] = {}
             kwargs["cwd"] = cwd
@@ -331,62 +405,14 @@ class ActionCommand(UserDict[str, Any]):
                 kwargs["timeout"] = timeout
 
             with contextlib.ExitStack() as stack:
-                stdout_path: Path | None = None
-                stderr_path: Path | None = None
-
-                if self.get("stdout"):
-                    p_out = Path(self["stdout"])
-                    stdout_path = p_out if p_out.is_absolute() else Path(cwd) / p_out
-
-                if self.get("stderr"):
-                    p_err = Path(self["stderr"])
-                    stderr_path = p_err if p_err.is_absolute() else Path(cwd) / p_err
-
-                # Check that BOTH stdout_path and stderr_path exist before
-                # calling .samefile(), otherwise .samefile() raises FileNotFoundError
-                # when stdout_path exists but stderr_path does not.
-                if (
-                    stdout_path
-                    and stderr_path
-                    and (
-                        (
-                            stdout_path.exists()
-                            and stderr_path.exists()
-                            and stdout_path.samefile(stderr_path)
-                        )
-                        or (stdout_path.resolve() == stderr_path.resolve())
-                    )
-                ):
-                    kwargs["stdout"] = stack.enter_context(stdout_path.open("wb"))
-                    kwargs["stderr"] = kwargs["stdout"]
-                    stdout_path = None
-                    stderr_path = None
-
-                if stdout_path:
-                    kwargs["stdout"] = stack.enter_context(stdout_path.open("wb"))
-
-                if stderr_path:
-                    kwargs["stderr"] = stack.enter_context(stderr_path.open("wb"))
-
-                if shell and shell_command is not None:
-                    errno = subprocess.call(
-                        [*shell_command, str(cmd)],
-                        **kwargs,
-                    )
-                elif shell and "shell_args" in self:
-                    errno = subprocess.call(
-                        [shell_path, *self["shell_args"], str(cmd)],
-                        **kwargs,
-                    )
-                elif shell:
-                    errno = subprocess.call(
-                        cmd,
-                        shell=True,  # nosec: B602
-                        executable=shell_path,
-                        **kwargs,
-                    )
-                else:
-                    errno = subprocess.call(cmd, **kwargs)
+                self._open_output_files(stack, cwd, kwargs)
+                errno = self._call_subprocess(
+                    cmd,
+                    shell=shell,
+                    shell_path=shell_path,
+                    shell_command=shell_command,
+                    kwargs=kwargs,
+                )
 
             if errno != 0:
                 break
@@ -710,9 +736,9 @@ class PathActionCfg:
         """Render a Jinja2 string."""
         source_code_str = str(self.source_code.absolute())
         env = jinja2.Environment(  # nosec B701
-            loader=jinja2.BaseLoader,  # type: ignore
+            loader=jinja2.BaseLoader,  # type: ignore[arg-type]
             undefined=jinja2.StrictUndefined,
-            autoescape=False,
+            autoescape=False,  # noqa: S701  (renders shell templates, not HTML)
         )
 
         # pylint: disable=unnecessary-lambda
@@ -727,7 +753,7 @@ class PathActionCfg:
             )
         )
 
-        def env_filters_quote(arg: Any) -> str | list[Any]:
+        def env_filters_quote(arg: object) -> str | list[Any]:
             if isinstance(arg, list):
                 return [
                     (
@@ -746,7 +772,7 @@ class PathActionCfg:
 
             raise TypeError(f"quote: invalid type: {arg}")
 
-        def env_filters_which(cmd_str: Any) -> str:
+        def env_filters_which(cmd_str: object) -> str:
             """
             Return the absolute path to an executable command.
 
@@ -815,7 +841,7 @@ class PathActionCfg:
 
     def _jinja2_render(
         self,
-        arg: str | list[Any] | dict[str, Any] | int | float | bool,
+        arg: str | list[Any] | dict[str, Any] | float | bool,  # noqa: FBT001  (YAML value)
         cwd: str,
         default_cwd: str | None = None,
     ) -> str | list[Any] | dict[str, Any] | int | float | bool:

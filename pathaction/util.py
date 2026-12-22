@@ -25,9 +25,8 @@ import os
 import shutil
 import sys
 import time
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, TextIO
 
 from prompt_toolkit import PromptSession
 from prompt_toolkit.formatted_text import ANSI
@@ -38,7 +37,7 @@ try:
     from colorama import Fore, Style
 except ImportError:
 
-    class Fore:  # type: ignore
+    class Fore:  # type: ignore[no-redef]
         """Provide fallback text colors."""
 
         WHITE: str = ""
@@ -46,13 +45,16 @@ except ImportError:
         RED: str = ""
         YELLOW: str = ""
 
-    class Style:  # type: ignore
+    class Style:  # type: ignore[no-redef]
         """Provide fallback text styles."""
 
         RESET_ALL: str = ""
 
 
 from .exceptions import PathActionError
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 class Util:
@@ -119,14 +121,13 @@ class Util:
         color: str,
         string: str = "",
         prefix: str = "",
-        file: Any = sys.stderr,
-        **kwargs: Any,
+        file: TextIO = sys.stderr,
     ) -> str:
         """Print a colored string with an optional prefix."""
         colored_text = Util.color(color, string)
         prefix_str = Util.color(Util.COLOR_HIGHLIGHT, prefix)
         result = f"{prefix_str}{colored_text}"
-        print(result, file=file, **kwargs)
+        print(result, file=file)
         return result
 
     @staticmethod
@@ -135,6 +136,7 @@ class Util:
         answers: list[str],
         timeout: int = 0,
         hook_invalid_entry: Callable[[str], None] = lambda _: None,
+        *,
         empty_stdin: bool = True,
     ) -> str:
         """Prompt a question and wait for specific answers."""

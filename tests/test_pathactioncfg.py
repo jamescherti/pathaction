@@ -18,13 +18,15 @@
 #
 """Test the class PathActionCfg()."""
 
+# ruff: noqa: SLF001  # tests deliberately exercise private members
+
 import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -511,7 +513,10 @@ def test_pathactioncfg_stdout_stderr(tmp_path: Path) -> None:
     actioncommand = pathactioncfg.find_command("main")
     assert actioncommand is not None
 
-    def mock_call(cmd: Any, **kwargs: Any) -> int:
+    def mock_call(
+        _cmd: object,
+        **kwargs: Any,  # noqa: ANN401  (mock of subprocess.call)
+    ) -> int:
         if kwargs.get("stdout"):
             kwargs["stdout"].write(b"stdout_test\n")
         if (kwargs.get("stderr") and kwargs["stderr"] != kwargs["stdout"]) or (
@@ -708,8 +713,13 @@ def test_windows_shell_builtin_pipe_and_redirection(
     assert output.read_bytes().strip() == b"PATHACTION_OK"
 
 
-@patch("os.access", return_value=True)
-def test_pathactioncfg_sequential_vars(mock_access: MagicMock, tmp_path: Path) -> None:
+def _access_always_true(*_args: object) -> bool:
+    """Stub replacement for os.access()."""
+    return True
+
+
+@patch("os.access", new=_access_always_true)
+def test_pathactioncfg_sequential_vars(tmp_path: Path) -> None:
     """Test sequential rendering of vars and options within the same config."""
     cfg_file = tmp_path / ".pathaction.yaml"
     cfg_file.write_text(

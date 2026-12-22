@@ -180,4 +180,4 @@ def test_util_ask_question_invalid_entry_hook() -> None:
 def test_util_home_to_tilde_edge_cases() -> None:
     """Test Util.home_to_tilde() with exact home path and non-home path."""
     assert Util.home_to_tilde(str(Path("~").expanduser())) == "~"
-    assert Util.home_to_tilde("/tmp/other_path") == "/tmp/other_path"
+    assert Util.home_to_tilde("/opt/other_path") == "/opt/other_path"

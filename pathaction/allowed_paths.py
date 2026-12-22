@@ -20,12 +20,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from pathlib import Path
 from pprint import pformat
-from typing import TextIO
+from typing import TYPE_CHECKING, TextIO
 
 import yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 class AllowedPaths:
@@ -41,7 +43,7 @@ class AllowedPaths:
         self._temporarily_allowed = set()
         self._permanently_allowed = set()
 
-    def add(self, path: str | Path, permanent: bool) -> None:
+    def add(self, path: str | Path, *, permanent: bool) -> None:
         """Add a path to the list of allowed paths.
 
         Args:

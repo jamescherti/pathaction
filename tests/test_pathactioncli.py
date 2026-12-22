@@ -18,6 +18,8 @@
 #
 """Test the class PathActionCfg()."""
 
+# ruff: noqa: SLF001  # tests deliberately exercise private members
+
 import argparse
 import subprocess
 import sys
@@ -233,7 +235,10 @@ def test_python_action_shell_executes_script(
 
 
 @pytest.mark.parametrize("override", [True, False])
-def test_action_shell_path_overrides_global(tmp_path: Path, override: bool) -> None:
+def test_action_shell_path_overrides_global(
+    tmp_path: Path,
+    override: bool,  # noqa: FBT001  (pytest parametrize injects by name)
+) -> None:
     """An action's shell path takes precedence, with the global path as fallback."""
     action = {"path_match": "*", "command": "echo test", "shell": True}
     if override:
@@ -271,7 +276,7 @@ def test_action_shell_path_overrides_global(tmp_path: Path, override: bool) -> N
     assert call.call_args.kwargs["executable"] == expected_shell
 
 
-@pytest.fixture()
+@pytest.fixture
 def allowed_dirs() -> AllowedPaths:
     """Return an AllowedPaths instance with QA_BASEDIR temporarily allowed."""
     allow_dirs = AllowedPaths()
@@ -319,7 +324,7 @@ def test_handle_dir_permissions_disallow_error(
 
 
 @patch("pathaction.pathactioncli.PathActionCli.load_cfg_files")
-def test_main_exceptions(mock_load: MagicMock, allowed_dirs: AllowedPaths) -> None:
+def test_main_exceptions(mock_load: MagicMock) -> None:
     """Test main exception blocks catching gracefully."""
     cli = PathActionCli.__new__(PathActionCli)
     cli.args = argparse.Namespace(confirm_after=False)

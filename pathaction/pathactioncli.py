@@ -26,8 +26,7 @@ import subprocess  # nosec B404
 import sys
 import traceback
 from pathlib import Path
-from pprint import pprint
-from typing import Any
+from pprint import pformat
 
 try:
     import colorama
@@ -66,6 +65,7 @@ class PathActionCli:
 
     def __init__(
         self,
+        *,
         require_tty: bool = False,
         limit_loop: int = -1,
         limit_load_cfg: int = -1,
@@ -266,7 +266,7 @@ class PathActionCli:
                         f"'{sys.argv[0]}' terminated because of a SIGINT.",
                     )
                 errno = 1
-            except Exception:  # pylint: disable=broad-except
+            except Exception:  # noqa: BLE001  # pylint: disable=broad-except
                 Util.pcolor(Util.COLOR_ERROR)
                 Util.pcolor(Util.COLOR_ERROR, traceback.format_exc())
                 errno = 1
@@ -377,7 +377,7 @@ class PathActionCli:
                 print(f"  - {yaml_path}")
 
         if not pathaction_cfg.loaded_yaml_path:
-            list_qa_files = ", ".join([".pathaction.yaml", ".pathaction.yml"])
+            list_qa_files = ".pathaction.yaml, .pathaction.yml"
             err_msg = (
                 "none of the pathaction YAML files were found, "
                 f"neither the relative ones {list_qa_files} "
@@ -452,11 +452,11 @@ class PathActionCli:
                 "Merged configurations from Yaml config files:",
                 prefix="[INFO] ",
             )
-            pprint(pathaction_cfg.cfg)
+            print(pformat(pathaction_cfg.cfg))
 
             if action:
                 Util.pcolor(Util.COLOR_TEXT, "Command:", prefix="[ACTION] ")
-                pprint(action)
+                print(pformat(action))
 
         if pathaction_cfg.verbose:
             Util.pcolor(
@@ -565,7 +565,11 @@ class PathActionCli:
         Util.pcolor(Util.COLOR_TEXT, "  - cwd: " + str(tag.cwd))
 
     def _print_execution_result(
-        self, pathaction_cfg: PathActionCfg, tag: ActionCommand, cmd: Any, errno: int
+        self,
+        pathaction_cfg: PathActionCfg,
+        tag: ActionCommand,
+        cmd: str | list[str],
+        errno: int,
     ) -> None:
         """Print the result of the executed command."""
         if errno != 0:
