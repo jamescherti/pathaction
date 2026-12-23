@@ -20,6 +20,7 @@
 
 import importlib.util
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -32,6 +33,11 @@ from pathaction.exceptions import PathActionError
 from pathaction.util import Util
 
 HAS_COLORAMA: bool = importlib.util.find_spec("colorama") is not None
+
+ASK_QUESTION_SNIPPET = (
+    "from pathaction.util import Util; "
+    "print(repr(Util.ask_question(question='q? ', answers=['y', 'n'])))"
+)
 
 
 def test_util_which(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -181,3 +187,45 @@ def test_util_home_to_tilde_edge_cases() -> None:
     """Test Util.home_to_tilde() with exact home path and non-home path."""
     assert Util.home_to_tilde(str(Path("~").expanduser())) == "~"
     assert Util.home_to_tilde("/opt/other_path") == "/opt/other_path"
+
+
+def test_util_ask_question_non_tty_eof_raises() -> None:
+    """Test ask_question() raising PathActionError on EOF with no tty."""
+    with (
+        create_pipe_input() as pipe_input,
+        create_app_session(input=pipe_input, output=DummyOutput()),
+    ):
+        # CTRL-D on an empty buffer makes prompt_toolkit raise EOFError.
+        pipe_input.send_text("\x04")
+        with pytest.raises(PathActionError):
+            Util.ask_question(
+                question="Question? ", answers=["y", "n"], empty_stdin=False
+            )
+
+
+def test_util_ask_question_empty_pipe_stdin_exits() -> None:
+    """Test that an empty piped stdin aborts instead of hanging forever."""
+    result = subprocess.run(
+        [sys.executable, "-c", ASK_QUESTION_SNIPPET],
+        check=False,
+        input="",
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert result.returncode != 0
+    assert "PathActionError" in result.stderr
+
+
+def test_util_ask_question_piped_answer_is_read() -> None:
+    """Test that a piped answer is not drained by the stdin emptying."""
+    result = subprocess.run(
+        [sys.executable, "-c", ASK_QUESTION_SNIPPET],
+        check=False,
+        input="y\n",
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert result.returncode == 0
+    assert "'y'" in result.stdout

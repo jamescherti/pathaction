@@ -139,11 +139,16 @@ class Util:
         *,
         empty_stdin: bool = True,
     ) -> str:
-        """Prompt a question and wait for specific answers."""
+        """Prompt a question and wait for specific answers.
+
+        Raises PathActionError if a non-interactive stdin reaches EOF
+        before a valid answer is provided.
+        """
         session: PromptSession[str] = PromptSession()
         should_empty_stdin = empty_stdin
         deadline = time.monotonic() + timeout if timeout > 0 else 0.0
         timer_handle: asyncio.TimerHandle | None = None
+        stdin_is_tty = hasattr(sys.stdin, "isatty") and sys.stdin.isatty()
 
         def alarm_handler() -> None:
             """Handle the timeout signal."""
@@ -152,10 +157,13 @@ class Util:
 
         def pre_run() -> None:
             nonlocal should_empty_stdin, timer_handle
-            # Empty stdin
+            # Empty stdin only when it is an interactive terminal; with
+            # piped stdin the drain would swallow the only available answer.
             if should_empty_stdin:
                 should_empty_stdin = False
-                if not isinstance(session.app.input, PipeInput):  # pragma: no cover
+                if stdin_is_tty and not isinstance(
+                    session.app.input, PipeInput
+                ):  # pragma: no cover
                     while session.app.input.read_keys():  # pragma: no cover
                         pass  # pragma: no cover
                     session.app.input.flush_keys()  # pragma: no cover
@@ -173,8 +181,18 @@ class Util:
 
                 prompt_message = ANSI(Util.color(Util.COLOR_QUESTION, "\n" + question))
                 answer = session.prompt(prompt_message, pre_run=pre_run)
-            except (EOFError, KeyboardInterrupt):  # pragma: no cover
-                # Ignore EOF (CTRL-D) and SIGINT (CTRL-C)
+            except KeyboardInterrupt:  # pragma: no cover
+                # Ignore SIGINT (CTRL-C)
+                answer = ""  # pragma: no cover
+            except EOFError:  # pragma: no cover
+                # Ignore EOF (CTRL-D) on a terminal. With a non-interactive
+                # stdin, EOF means no further answer can ever arrive, so
+                # abort instead of re-prompting forever.
+                if not stdin_is_tty:
+                    raise PathActionError(
+                        "stdin reached end of file while an answer was "
+                        "expected; interactive prompts require a terminal"
+                    ) from None
                 answer = ""  # pragma: no cover
             finally:
                 if timer_handle is not None:
