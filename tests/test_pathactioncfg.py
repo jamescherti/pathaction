@@ -39,7 +39,7 @@ from pathaction.pathactioncfg import (
     platform_quote,
 )
 
-QA_BASEDIR = Path(__file__).resolve().parent / "pathactioncfg_cases"
+QA_BASEDIR = Path(__file__).resolve().parent.parent / ".tests_data"
 
 
 def test_get_default_shell(monkeypatch: pytest.MonkeyPatch) -> None:

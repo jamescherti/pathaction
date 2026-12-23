@@ -35,7 +35,7 @@ from pathaction.exceptions import PathActionError
 from pathaction.pathactioncfg import ActionCommand, PathActionCfg
 from pathaction.pathactioncli import PathActionCli
 
-QA_BASEDIR = Path(__file__).resolve().parent / "pathactioncfg_cases"
+QA_BASEDIR = Path(__file__).resolve().parent.parent / ".tests_data"
 EXIT_CODE_SH = 64
 EXIT_CODE_NH = 111
 
