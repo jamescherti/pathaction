@@ -34,10 +34,6 @@ from copy import copy, deepcopy
 from pathlib import Path
 from typing import Any, ClassVar
 
-if sys.platform != "win32":
-    import pwd
-
-
 import jinja2
 import schema
 import yaml
@@ -45,19 +41,28 @@ import yaml
 from .exceptions import PathActionError
 from .util import Util
 
+if sys.platform != "win32":
+    import pwd
+
+
+def _is_windows() -> bool:
+    """Return whether the current platform is Windows."""
+    return sys.platform == "win32"
+
 
 def get_default_shell() -> str:
     """Return default shell path for the current platform."""
-    if sys.platform == "win32":
+    if _is_windows():
         comspec = os.environ.get("COMSPEC", "cmd.exe")
         return shutil.which(comspec) or comspec
-    try:
-        # pylint: disable=possibly-used-before-assignment
-        shell = pwd.getpwuid(os.getuid()).pw_shell
-        if shell:
-            return shell
-    except KeyError:
-        pass
+    if sys.platform != "win32":
+        try:
+            # pylint: disable=possibly-used-before-assignment
+            shell = pwd.getpwuid(os.getuid()).pw_shell
+            if shell:
+                return shell
+        except KeyError:
+            pass
 
     # Handle POSIX edge cases: When running inside a container with an arbitrary UID
     # (for example, docker run --user 10001:10001), that UID often has no entry in
@@ -69,7 +74,7 @@ def get_default_shell() -> str:
 
 def platform_quote(text: str) -> str:
     """Return a shell-escaped version of the string for the current platform."""
-    if sys.platform == "win32":
+    if _is_windows():
         return subprocess.list2cmdline([text])
     return shlex.quote(text)
 

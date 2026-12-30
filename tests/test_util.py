@@ -19,10 +19,12 @@
 """Test the class Util()."""
 
 import importlib.util
+import io
 import os
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from prompt_toolkit.application import create_app_session
@@ -229,3 +231,47 @@ def test_util_ask_question_piped_answer_is_read() -> None:
     )
     assert result.returncode == 0
     assert "'y'" in result.stdout
+
+
+def test_util_ask_question_windows_pipe_fallback_answer() -> None:
+    """Test that ask_question reads a pipe when the input is console-only."""
+
+    def _console_only(_session_input: object) -> bool:
+        """Pretend the prompt input is the Windows console reader."""
+        return True
+
+    with (
+        patch("sys.stdin", io.StringIO("y\n")),
+        patch.object(Util, "_reads_console_only", _console_only),
+    ):
+        answer = Util.ask_question(question="q? ", answers=["y", "n"])
+    assert answer == "y"
+
+
+def test_util_ask_question_windows_pipe_fallback_empty_raises() -> None:
+    """Test that an empty console-only pipe aborts instead of hanging."""
+
+    def _console_only(_session_input: object) -> bool:
+        """Pretend the prompt input is the Windows console reader."""
+        return True
+
+    with (
+        patch("sys.stdin", io.StringIO("")),
+        patch.object(Util, "_reads_console_only", _console_only),
+        pytest.raises(PathActionError),
+    ):
+        Util.ask_question(question="q? ", answers=["y", "n"])
+
+
+def test_util_ask_question_pipe_fallback_invalid_then_valid() -> None:
+    """Test that the pipe fallback retries and calls the hook on a bad answer."""
+    invalid: list[str] = []
+    with patch("sys.stdin", io.StringIO("maybe\ny\n")):
+        answer = Util._ask_question_from_pipe(  # noqa: SLF001
+            question="q? ",
+            answers=["y", "n"],
+            timeout=0,
+            hook_invalid_entry=invalid.append,
+        )
+    assert answer == "y"
+    assert invalid == [""]

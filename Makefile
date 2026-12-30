@@ -3,10 +3,11 @@
 RUFF ?= ruff
 MYPY ?= mypy
 PYTEST ?= pytest
+COVERAGE ?= coverage
 
 COVERAGE_FILES := .coverage .coverage.* coverage.json
 
-CLEAN_DIRS := build dist .mypy_cache .pytest_cache .ruff_cache
+CLEAN_DIRS := build dist htmlcov .mypy_cache .pytest_cache .ruff_cache
 
 CHECK_TARGETS := lint
 
@@ -14,7 +15,7 @@ ifeq ($(wildcard tests),tests)
 CHECK_TARGETS += pytest
 endif
 
-.PHONY: all check lint format test pytest ruff-check ruff-format-check mypy-check coverage-clean clean dist help
+.PHONY: all check lint format test pytest ruff-check ruff-format-check mypy-check cov-clean cov-html clean dist help
 
 .NOTPARALLEL: check
 
@@ -40,16 +41,20 @@ mypy-check:
 	@printf '\n%s\n' '==> Running mypy'
 	@$(MYPY) .
 
-pytest: coverage-clean
+pytest: cov-clean
 	@printf '\n%s\n' '==> Running pytest'
 	@PYTHONPATH=$(CURDIR) $(PYTEST)
 
 test: pytest
 
-coverage-clean:
+cov-clean:
 	@rm -f $(COVERAGE_FILES)
 
-clean: coverage-clean
+cov-html: pytest
+	@printf '\n%s\n' '==> Generating HTML coverage report in htmlcov/'
+	@$(COVERAGE) html
+
+clean: cov-clean
 	@rm -rfv $(CLEAN_DIRS) $(wildcard *.egg-info)
 	@find . -type d -name __pycache__ -not -path './.git/*' -exec rm -rfv {} +
 
@@ -73,11 +78,14 @@ help:
 		'  ruff-format-check    ruff format --check .' \
 		'  ruff-check           ruff check .' \
 		'  mypy-check           mypy .' \
-		'  coverage-clean       Remove coverage data (.coverage, .coverage.*,' \
+		'  cov-clean            Remove coverage data (.coverage, .coverage.*,' \
 		'                       coverage.json).' \
-		'  clean                coverage-clean, then remove build/, dist/,' \
-		'                       *.egg-info, the tool caches (.mypy_cache,' \
-		'                       .pytest_cache, .ruff_cache) and __pycache__ trees.' \
+		'  cov-html             Run the test suite, then render an HTML report' \
+		'                       into htmlcov/.' \
+		'  clean                cov-clean, then remove build/, dist/,' \
+		'                       htmlcov/, *.egg-info, the tool caches' \
+		'                       (.mypy_cache, .pytest_cache, .ruff_cache) and' \
+		'                       __pycache__ trees.' \
 		'  dist                 Build sdist and wheel into dist/ with the build' \
 		'                       module (pip install build; its output is removed' \
 		'                       by clean).' \

@@ -32,6 +32,7 @@ from prompt_toolkit import PromptSession
 from prompt_toolkit.formatted_text import ANSI
 from prompt_toolkit.input.base import PipeInput
 from prompt_toolkit.input.typeahead import clear_typeahead
+from prompt_toolkit.output.plain_text import PlainTextOutput
 
 try:
     from colorama import Fore, Style
@@ -55,6 +56,9 @@ from .exceptions import PathActionError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from prompt_toolkit.input.base import Input
+    from prompt_toolkit.output.base import Output
 
 
 class Util:
@@ -131,6 +135,63 @@ class Util:
         return result
 
     @staticmethod
+    def _prompt_output() -> Output | None:
+        """Return a plain-text prompt output when stdout is not a terminal."""
+        if hasattr(sys.stdout, "isatty") and not sys.stdout.isatty():
+            # The default Windows output requires a console screen buffer and
+            # fails when stdout is a pipe; render as plain text the way
+            # prompt_toolkit does on POSIX when stdout is not a terminal.
+            return PlainTextOutput(sys.stdout)
+        return None
+
+    @staticmethod
+    def _clear_stdin(session: PromptSession[str], *, stdin_is_tty: bool) -> None:
+        """Drop buffered keys so stale input cannot answer the question."""
+        if stdin_is_tty and not isinstance(
+            session.app.input, PipeInput
+        ):  # pragma: no cover
+            while session.app.input.read_keys():  # pragma: no cover
+                pass  # pragma: no cover
+            session.app.input.flush_keys()  # pragma: no cover
+        clear_typeahead(session.app.input)
+
+    @staticmethod
+    def _reads_console_only(session_input: Input) -> bool:
+        """Return True when the prompt input only reads console records."""
+        console_only = False
+        if sys.platform == "win32":
+            # Keep the comparison literal so that mypy skips this
+            # Windows-only import when running on other platforms.
+            from prompt_toolkit.input.win32 import Win32Input  # noqa: PLC0415
+
+            console_only = isinstance(session_input, Win32Input)
+        return console_only
+
+    @staticmethod
+    def _ask_question_from_pipe(
+        question: str,
+        answers: list[str],
+        timeout: int,
+        hook_invalid_entry: Callable[[str], None],
+    ) -> str:
+        """Read an answer line by line from a pipe, without prompt_toolkit."""
+        deadline = time.monotonic() + timeout if timeout > 0 else 0.0
+        while True:
+            if timeout > 0 and time.monotonic() >= deadline:
+                raise TimeoutError  # pragma: no cover
+            print("\n" + question, end="", file=sys.stdout, flush=True)
+            line = sys.stdin.readline()
+            if not line:
+                raise PathActionError(
+                    "stdin reached end of file while an answer was "
+                    "expected; interactive prompts require a terminal"
+                ) from None
+            answer = line.strip()
+            if answer in answers:
+                return answer
+            hook_invalid_entry("")
+
+    @staticmethod
     def ask_question(
         question: str,
         answers: list[str],
@@ -144,11 +205,18 @@ class Util:
         Raises PathActionError if a non-interactive stdin reaches EOF
         before a valid answer is provided.
         """
-        session: PromptSession[str] = PromptSession()
+        session: PromptSession[str] = PromptSession(output=Util._prompt_output())
         should_empty_stdin = empty_stdin
         deadline = time.monotonic() + timeout if timeout > 0 else 0.0
         timer_handle: asyncio.TimerHandle | None = None
         stdin_is_tty = hasattr(sys.stdin, "isatty") and sys.stdin.isatty()
+
+        if not stdin_is_tty and Util._reads_console_only(session.app.input):
+            # prompt_toolkit only reads console records on Windows, so a
+            # piped stdin would hang forever: read answers line-wise.
+            return Util._ask_question_from_pipe(
+                question, answers, timeout, hook_invalid_entry
+            )
 
         def alarm_handler() -> None:
             """Handle the timeout signal."""
@@ -161,13 +229,7 @@ class Util:
             # piped stdin the drain would swallow the only available answer.
             if should_empty_stdin:
                 should_empty_stdin = False
-                if stdin_is_tty and not isinstance(
-                    session.app.input, PipeInput
-                ):  # pragma: no cover
-                    while session.app.input.read_keys():  # pragma: no cover
-                        pass  # pragma: no cover
-                    session.app.input.flush_keys()  # pragma: no cover
-                clear_typeahead(session.app.input)
+                Util._clear_stdin(session, stdin_is_tty=stdin_is_tty)
 
             if timeout > 0:
                 remaining = max(0.0, deadline - time.monotonic())
