@@ -4,11 +4,11 @@ actions:
   - path_match: "*"
     shell: true
     tags: main
-    command: './run_tests.sh'
+    command: 'make check'
 
   - path_match: "*"
     shell: true
     tags: install
     list_commands:
-      - './run_tests.sh'
+      - 'make check'
       - "if [[ $VIRTUAL_ENV != '' ]]; then pip install .; else pip install --user .; fi"
