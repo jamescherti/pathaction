@@ -500,7 +500,6 @@ class PathActionCfg:
         """Find command that matches the absolute path to the source code."""
         abs_source_code = str(self.source_code.absolute())
 
-        is_match_found = False
         action_cmd: ActionCommand | None = None
         action_found = False
         for cur_action_cmd in self.cfg["actions"]:
@@ -519,43 +518,8 @@ class PathActionCfg:
             # over patterns so it is not repeatedly re-rendered on each pattern.
             cur_action_cmd["cwd"] = self.get_action_cmd_cwd(cur_action_cmd)
 
-            # Track exclusion separately from inclusion. Previously, matching
-            # an *_exclude rule set is_match_found = True and broke out of the outer
-            # loop, preventing subsequent actions from being checked.
-            is_excluded = False
-            for (
-                match_name,
-                match_method,
-                match_is_include,
-            ) in ActionCommand.match_methods:
-                if match_name not in cur_action_cmd:
-                    continue
-
-                list_patterns = (
-                    [cur_action_cmd[match_name]]
-                    if isinstance(cur_action_cmd[match_name], str)
-                    else cur_action_cmd[match_name]
-                )
-
-                for pattern in list_patterns:
-                    pattern = self._jinja2_render(
-                        pattern,
-                        cwd=cur_action_cmd.cwd,
-                        default_cwd=str(cur_action_cmd.default_cwd),
-                    )
-
-                    if match_method(abs_source_code, str(pattern)):
-                        if match_is_include:
-                            is_match_found = True
-                            action_cmd = cur_action_cmd.copy()
-                        else:
-                            is_excluded = True
-                        break
-
-                if is_excluded or is_match_found:
-                    break
-
-            if is_match_found:
+            if self._match_action_cmd(cur_action_cmd, abs_source_code):
+                action_cmd = cur_action_cmd.copy()
                 break
 
         if not action_found:
@@ -587,6 +551,37 @@ class PathActionCfg:
             )
 
         return action_cmd
+
+    def _match_action_cmd(
+        self, action_cmd: ActionCommand, abs_source_code: str
+    ) -> bool:
+        """Return whether an include rule of the action matches the source code.
+
+        The first matching rule decides. Track exclusion separately from
+        inclusion: an exclude rule match counts as no match for this action
+        so the remaining actions are still checked.
+        """
+        for match_name, match_method, match_is_include in ActionCommand.match_methods:
+            if match_name not in action_cmd:
+                continue
+
+            list_patterns = (
+                [action_cmd[match_name]]
+                if isinstance(action_cmd[match_name], str)
+                else action_cmd[match_name]
+            )
+
+            for pattern in list_patterns:
+                pattern = self._jinja2_render(
+                    pattern,
+                    cwd=action_cmd.cwd,
+                    default_cwd=str(action_cmd.default_cwd),
+                )
+
+                if match_method(abs_source_code, str(pattern)):
+                    return match_is_include
+
+        return False
 
     def load_cfg(self, yaml_path: str) -> bool:
         """Merge data from the Yaml file."""
